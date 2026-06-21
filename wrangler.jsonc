@@ -17,6 +17,14 @@
 	"upload_source_maps": true,
 	"compatibility_flags": [
 		"nodejs_compat"
+	],
+	"d1_databases": [
+		{
+			"binding": "journal_db",
+			"database_name": "journal-db",
+			"database_id": "0dcda9d4-c008-44ca-aa80-a1cf3ce7bb4a",
+			"remote": true
+		}
 	]
 	/**
 	 * Smart Placement
