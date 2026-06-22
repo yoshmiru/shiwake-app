@@ -9,7 +9,8 @@
 	"compatibility_date": "2026-06-21",
 	"assets": {
 		"binding": "ASSETS",
-		"directory": "./public"
+		"directory": "./public",
+                "not_found_handling": "none"
 	},
 	"observability": {
 		"enabled": true
@@ -20,10 +21,10 @@
 	],
 	"d1_databases": [
 		{
-			"binding": "journal_db",
+			"binding": "DB",
 			"database_name": "journal-db",
 			"database_id": "0dcda9d4-c008-44ca-aa80-a1cf3ce7bb4a",
-			"remote": true
+			"remote": false
 		}
 	]
 	/**
