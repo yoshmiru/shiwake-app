@@ -1,7 +1,6 @@
 import { Hono } from 'hono'
 import { AccountsPage } from '../views/accounts'
-
-type Bindings = { DB: D1Database }
+import type { Account, Bindings } from '../types'
 
 export const accountsRouter = new Hono<{ Bindings: Bindings }>()
 
@@ -9,8 +8,8 @@ export const accountsRouter = new Hono<{ Bindings: Bindings }>()
 accountsRouter.get('/', async (c) => {
   const accounts = await c.env.DB.prepare(
     'SELECT * FROM accounts ORDER BY code'
-  ).all()
-  return c.html(AccountsPage({ accounts: accounts.results as any }))
+  ).all<Account>()
+  return c.html(AccountsPage({ accounts: accounts.results }))
 })
 
 // 新規作成

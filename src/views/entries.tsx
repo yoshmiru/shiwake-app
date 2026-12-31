@@ -1,104 +1,229 @@
 /** @jsxImportSource hono/jsx */
-
-type Account = { id: number; code: string; name: string; type: string }
-type Entry   = { id: number; date: string; description: string; total: number }
+import { Layout } from './layout'
+import type { Account, Entry } from '../types'
 
 export function EntriesPage({
   entries,
   accounts,
+  availableMonths,
+  currentMonth,
+  prevMonth,
+  nextMonth,
+  todayMonth,
+  priorNetIncome = 0,
+  priorAsset = 0,
 }: {
   entries: Entry[]
   accounts: Account[]
+  availableMonths: string[]
+  currentMonth: string
+  prevMonth: string
+  nextMonth: string
+  todayMonth: string
+  priorNetIncome?: number
+  priorAsset?: number
 }) {
+  let totalIncome = 0
+  let totalExpense = 0
+
+  for (const entry of entries) {
+    for (const line of entry.debitLines) {
+      if (line.accountType === 'expense') {
+        totalExpense += line.amount
+      } else if (line.accountType === 'revenue') {
+        totalIncome -= line.amount
+      }
+    }
+    for (const line of entry.creditLines) {
+      if (line.accountType === 'revenue') {
+        totalIncome += line.amount
+      } else if (line.accountType === 'expense') {
+        totalExpense -= line.amount
+      }
+    }
+  }
+
+  const netIncome = totalIncome - totalExpense
+  const totalCumulative = priorNetIncome + netIncome
+
   return (
-    <html lang="ja">
-      <head>
-        <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>仕訳帳</title>
-        <style>{css}</style>
-      </head>
-      <body>
-        <nav>
-          <a href="/entries" class="active">仕訳帳</a>
-          <a href="/accounts">勘定科目</a>
-        </nav>
+    <Layout title="仕訳帳" currentNav="entries">
+      <h1>仕訳帳</h1>
 
-        <h1>仕訳帳</h1>
+      {/* 入力フォーム */}
+      <section class="card">
+        <h2>新規仕訳</h2>
+        <form method="post" action="/entries" id="entry-form">
+          <div class="row">
+            <label>日付
+              <input
+                type="date"
+                name="date"
+                required
+                value={new Date().toISOString().slice(0, 10)}
+              />
+            </label>
+            <label class="grow">摘要
+              <input type="text" name="desc" required placeholder="例: 旅費精算" />
+            </label>
+          </div>
 
-        {/* 入力フォーム */}
-        <section class="card">
-          <h2>新規仕訳</h2>
-          <form method="post" action="/entries" id="entry-form">
-            <div class="row">
-              <label>日付
-                <input type="date" name="date" required
-                  value={new Date().toISOString().slice(0, 10)} />
-              </label>
-              <label class="grow">摘要
-                <input type="text" name="desc" required placeholder="例: 旅費精算" />
-              </label>
-            </div>
-
-            <table id="lines-table">
-              <thead>
-                <tr>
-                  <th>借/貸</th><th>勘定科目</th><th>金額</th><th></th>
-                </tr>
-              </thead>
-              <tbody id="lines-body">
-                <LineRow accounts={accounts} />
-                <LineRow accounts={accounts} side="credit" />
-              </tbody>
-              <tfoot>
-                <tr>
-                  <td colspan={2}>
-                    <button type="button" onclick="balanceCredit()">貸方を借方合計に合わせる↓</button>
-                  </td>
-                  <td>
-                    <div>借方: <span id="debit-total">0</span></div>
-                    <div>貸方: <span id="credit-total">0</span></div>
-                  </td>
-                  <td></td>
-                </tr>
-              </tfoot>
-            </table>
-
-            <div class="row">
-              <button type="button" onclick="addLine()">＋行追加</button>
-              <button type="submit" class="primary">保存</button>
-            </div>
-          </form>
-        </section>
-
-        {/* 仕訳一覧 */}
-        <section class="card">
-          <h2>仕訳一覧</h2>
-          <table>
+          <table id="lines-table">
             <thead>
-              <tr><th>日付</th><th>摘要</th><th>金額</th><th></th></tr>
+              <tr>
+                <th style="width: 6rem;">借/貸</th>
+                <th>勘定科目</th>
+                <th style="width: 8rem;">金額</th>
+                <th style="width: 3rem;"></th>
+              </tr>
             </thead>
-            <tbody>
-              {entries.map((e) => (
+            <tbody id="lines-body">
+              <LineRow accounts={accounts} />
+              <LineRow accounts={accounts} side="credit" />
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colspan={2}>
+                  <button type="button" onclick="balanceCredit()">貸方を借方合計に合わせる↓</button>
+                </td>
+                <td>
+                  <div>借方: <span id="debit-total">0</span></div>
+                  <div>貸方: <span id="credit-total">0</span></div>
+                </td>
+                <td></td>
+              </tr>
+            </tfoot>
+          </table>
+
+          <div class="row">
+            <button type="button" onclick="addLine()">＋行追加</button>
+            <button type="submit" class="primary">保存</button>
+          </div>
+        </form>
+      </section>
+
+      {/* 仕訳一覧 */}
+      <section class="card">
+        <div class="filter-header">
+          <h2>仕訳一覧</h2>
+          <div class="month-summary">
+            <span>件数: <strong>{entries.length}</strong> 件</span>
+            {currentMonth !== 'all' ? (
+              <>
+                <span>前月繰越: <strong class={priorNetIncome >= 0 ? 'profit-text' : 'loss-text'}>{priorNetIncome.toLocaleString()}</strong> 円</span>
+                <span>当月収入: <strong class="income-text">{totalIncome.toLocaleString()}</strong> 円</span>
+                <span>当月支出: <strong class="expense-text">{totalExpense.toLocaleString()}</strong> 円</span>
+                <span>当月差引: <strong class={netIncome >= 0 ? 'profit-text' : 'loss-text'}>{netIncome >= 0 ? `+${netIncome.toLocaleString()}` : netIncome.toLocaleString()}</strong> 円</span>
+                <span class="summary-balance">当月末累計: <strong class={totalCumulative >= 0 ? 'profit-text' : 'loss-text'}>{totalCumulative.toLocaleString()}</strong> 円</span>
+              </>
+            ) : (
+              <>
+                <span>総収入: <strong class="income-text">{totalIncome.toLocaleString()}</strong> 円</span>
+                <span>総支出: <strong class="expense-text">{totalExpense.toLocaleString()}</strong> 円</span>
+                <span>累計差引: <strong class={netIncome >= 0 ? 'profit-text' : 'loss-text'}>{netIncome >= 0 ? `+${netIncome.toLocaleString()}` : netIncome.toLocaleString()}</strong> 円</span>
+              </>
+            )}
+          </div>
+        </div>
+
+        <div class="month-nav-bar">
+          <div class="month-nav">
+            {currentMonth !== 'all' ? (
+              <>
+                <a href={`/entries?month=${prevMonth}`} class="btn-nav">◀ 前月</a>
+                <select
+                  class="month-select"
+                  onchange="location.href='/entries?month=' + this.value"
+                >
+                  {availableMonths.map((m) => (
+                    <option value={m} selected={m === currentMonth}>
+                      {m.replace('-', '年')}月
+                    </option>
+                  ))}
+                  <option value="all" selected={currentMonth === 'all'}>
+                    全期間
+                  </option>
+                </select>
+                <a href={`/entries?month=${nextMonth}`} class="btn-nav">次月 ▶</a>
+                <a href={`/entries?month=${todayMonth}`} class="btn-nav">今月</a>
+              </>
+            ) : (
+              <>
+                <select
+                  class="month-select"
+                  onchange="location.href='/entries?month=' + this.value"
+                >
+                  {availableMonths.map((m) => (
+                    <option value={m} selected={m === currentMonth}>
+                      {m.replace('-', '年')}月
+                    </option>
+                  ))}
+                  <option value="all" selected={currentMonth === 'all'}>
+                    全期間
+                  </option>
+                </select>
+                <a href={`/entries?month=${todayMonth}`} class="btn-nav">今月を表示</a>
+              </>
+            )}
+          </div>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 6.5rem;">日付</th>
+              <th style="width: 14rem;">借方</th>
+              <th style="width: 14rem;">貸方</th>
+              <th>摘要</th>
+              <th style="width: 4.5rem;">操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            {entries.length === 0 ? (
+              <tr>
+                <td colspan={5} style="text-align: center; color: #888; padding: 1.5rem;">
+                  仕訳データがありません
+                </td>
+              </tr>
+            ) : (
+              entries.map((e) => (
                 <tr key={e.id}>
-                  <td>{e.date}</td>
+                  <td class="cell-date">{e.date}</td>
+                  <td class="cell-side">
+                    {e.debitLines.map((line) => (
+                      <div class="line-item" key={line.id}>
+                        <span class="account-name">{line.accountName}</span>
+                        <span class="line-amount">{line.amount.toLocaleString()}円</span>
+                      </div>
+                    ))}
+                  </td>
+                  <td class="cell-side">
+                    {e.creditLines.map((line) => (
+                      <div class="line-item" key={line.id}>
+                        <span class="account-name">{line.accountName}</span>
+                        <span class="line-amount">{line.amount.toLocaleString()}円</span>
+                      </div>
+                    ))}
+                  </td>
                   <td>{e.description}</td>
-                  <td class="amount">{e.total.toLocaleString()}円</td>
                   <td>
-                    <form method="post" action={`/entries/${e.id}/delete`}
-                      onsubmit="return confirm('削除しますか？')">
+                    <form
+                      method="post"
+                      action={`/entries/${e.id}/delete?month=${currentMonth}`}
+                      onsubmit="return confirm('削除しますか？')"
+                    >
                       <button type="submit" class="danger">削除</button>
                     </form>
                   </td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
+              ))
+            )}
+          </tbody>
+        </table>
+      </section>
 
-        <script dangerouslySetInnerHTML={{ __html: clientScript }} />
-      </body>
-    </html>
+      <script dangerouslySetInnerHTML={{ __html: clientScript }} />
+    </Layout>
   )
 }
 
@@ -190,23 +315,4 @@ function removeLine(btn) {
 // 金額・借貸変更時にリアルタイム更新
 document.getElementById('lines-body').addEventListener('input', calcTotals)
 document.getElementById('lines-body').addEventListener('change', calcTotals)
-`
-
-const css = `
-* { box-sizing: border-box; margin: 0; padding: 0; }
-body { font-family: sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; color: #222; }
-h1 { margin-bottom: 1.5rem; }
-h2 { margin-bottom: 1rem; font-size: 1rem; color: #555; }
-.card { border: 1px solid #ddd; border-radius: 8px; padding: 1.25rem; margin-bottom: 1.5rem; }
-.row { display: flex; gap: 1rem; align-items: flex-end; margin-bottom: 1rem; }
-.grow { flex: 1; }
-label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; }
-input, select { padding: .4rem .6rem; border: 1px solid #ccc; border-radius: 4px; font-size: 1rem; }
-table { width: 100%; border-collapse: collapse; margin-bottom: 1rem; }
-th, td { text-align: left; padding: .5rem; border-bottom: 1px solid #eee; font-size: .9rem; }
-th { background: #f7f7f7; }
-.amount { text-align: right; font-variant-numeric: tabular-nums; }
-button { padding: .4rem .9rem; border: 1px solid #ccc; border-radius: 4px; cursor: pointer; background: #fff; }
-button.primary { background: #2563eb; color: #fff; border-color: #2563eb; }
-button.danger  { background: #fff; color: #dc2626; border-color: #dc2626; }
 `
