@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { ReportsPage } from '../views/reports'
 import type { Bindings, AccountType, AccountBalance, FinancialReportsData } from '../types'
-import { calcBalance } from '../services/financial'
+import { calcBalance, toAccountBalances } from '../services/financial'
 
 export const reportsRouter = new Hono<{ Bindings: Bindings }>()
 
@@ -114,38 +114,20 @@ reportsRouter.get('/', async (c) => {
 
 
   // --- P/L 算出 (期間集計) ---
-  const periodBalances: AccountBalance[] = periodRes.results.map((row) => ({
-    id: row.id,
-    code: row.code,
-    name: row.name,
-    type: row.type,
-    debit: row.debit,
-    credit: row.credit,
-    balance: calcBalance(row.type, row.debit, row.credit),
-  }))
+  const periodBalances: AccountBalance[] = toAccountBalances(periodRes.results)
 
   const revenues = periodBalances.filter((a) => a.type === 'revenue' && (a.debit !== 0 || a.credit !== 0 || a.balance !== 0))
   const revenueTotal = periodBalances
     .filter((a) => a.type === 'revenue')
     .reduce((sum, a) => sum + a.balance, 0)
-
   const expenses = periodBalances.filter((a) => a.type === 'expense' && (a.debit !== 0 || a.credit !== 0 || a.balance !== 0))
   const expenseTotal = periodBalances
     .filter((a) => a.type === 'expense')
     .reduce((sum, a) => sum + a.balance, 0)
-
   const netIncome = revenueTotal - expenseTotal
 
   // --- B/S 算出 (累計集計) ---
-  const cumulativeBalances: AccountBalance[] = cumulativeRes.results.map((row) => ({
-    id: row.id,
-    code: row.code,
-    name: row.name,
-    type: row.type,
-    debit: row.debit,
-    credit: row.credit,
-    balance: calcBalance(row.type, row.debit, row.credit),
-  }))
+  const cumulativeBalances: AccountBalance[] = toAccountBalances(cumulativeRes.results)
 
   const assets = cumulativeBalances.filter((a) => a.type === 'asset' && (a.debit !== 0 || a.credit !== 0 || a.balance !== 0))
   const assetTotal = cumulativeBalances
