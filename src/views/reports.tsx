@@ -1,5 +1,8 @@
 /** @jsxImportSource hono/jsx */
 import { Layout } from './layout'
+import { SummaryCard } from '../components/SummaryCard'
+import { AccountTable } from '../components/AccountTable'
+import { Tabs } from '../components/Tabs'
 import type { FinancialReportsData, AccountBalance } from '../types'
 
 export function ReportsPage(data: FinancialReportsData) {
@@ -86,26 +89,11 @@ export function ReportsPage(data: FinancialReportsData) {
         </div>
 
         {/* タブ切り替え */}
-        <div class="tabs">
-          <a
-            href={`/reports?tab=pl&month=${currentMonth}`}
-            class={`tab-btn ${activeTab === 'pl' ? 'active' : ''}`}
-          >
-            損益計算書 (P/L)
-          </a>
-          <a
-            href={`/reports?tab=bs&month=${currentMonth}`}
-            class={`tab-btn ${activeTab === 'bs' ? 'active' : ''}`}
-          >
-            貸借対照表 (B/S)
-          </a>
-          <a
-            href={`/reports?tab=tb&month=${currentMonth}`}
-            class={`tab-btn ${activeTab === 'tb' ? 'active' : ''}`}
-          >
-            合計残高試算表 (T/B)
-          </a>
-        </div>
+        <Tabs tabs={[
+          { label: '損益計算書 (P/L)', href: `/reports?tab=pl&month=${currentMonth}`, active: activeTab === 'pl' },
+          { label: '貸借対照表 (B/S)', href: `/reports?tab=bs&month=${currentMonth}`, active: activeTab === 'bs' },
+          { label: '合計残高試算表 (T/B)', href: `/reports?tab=tb&month=${currentMonth}`, active: activeTab === 'tb' },
+        ]} />
       </section>
 
       {/* タブごとの表示 */}
@@ -168,84 +156,17 @@ function PLView({
 
   return (
     <div>
-      {/* サマリーカード */}
-      <div class={`summary-box ${isProfit ? 'profit' : 'loss'}`}>
-        <div>
-          <span class="summary-label">{periodTitle} 純{isProfit ? '利益' : '損失'}</span>
-          <div class="summary-value">{Math.abs(netIncome).toLocaleString()} <span class="unit">円</span></div>
-        </div>
-        <div class="summary-breakdown">
-          <div>収益合計: <strong>{revenueTotal.toLocaleString()}</strong> 円</div>
-          <div>費用合計: <strong>{expenseTotal.toLocaleString()}</strong> 円</div>
-        </div>
-      </div>
+      <SummaryCard
+        title={`${periodTitle} 純${isProfit ? '利益' : '損失'}`}
+        value={netIncome}
+        revenue={revenueTotal}
+        expense={expenseTotal}
+        isProfit={isProfit}
+      />
 
       <div class="report-grid">
-        {/* 収益の部 */}
-        <section class="card">
-          <h2>【 収益の部 】</h2>
-          <table class="report-table">
-            <thead>
-              <tr>
-                <th style="width: 5rem;">コード</th>
-                <th>勘定科目</th>
-                <th style="width: 9rem; text-align: right;">金額</th>
-              </tr>
-            </thead>
-            <tbody>
-              {revenues.length === 0 ? (
-                <tr><td colspan={3} style="text-align: center; color: #888;">収益データはありません</td></tr>
-              ) : (
-                revenues.map((a) => (
-                  <tr key={a.id}>
-                    <td>{a.code}</td>
-                    <td>{a.name}</td>
-                    <td class="amount">{a.balance.toLocaleString()} 円</td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-            <tfoot>
-              <tr>
-                <th colspan={2}>収益合計</th>
-                <th class="amount">{revenueTotal.toLocaleString()} 円</th>
-              </tr>
-            </tfoot>
-          </table>
-        </section>
-
-        {/* 費用の部 */}
-        <section class="card">
-          <h2>【 費用の部 】</h2>
-          <table class="report-table">
-            <thead>
-              <tr>
-                <th style="width: 5rem;">コード</th>
-                <th>勘定科目</th>
-                <th style="width: 9rem; text-align: right;">金額</th>
-              </tr>
-            </thead>
-            <tbody>
-              {expenses.length === 0 ? (
-                <tr><td colspan={3} style="text-align: center; color: #888;">費用データはありません</td></tr>
-              ) : (
-                expenses.map((a) => (
-                  <tr key={a.id}>
-                    <td>{a.code}</td>
-                    <td>{a.name}</td>
-                    <td class="amount">{a.balance.toLocaleString()} 円</td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-            <tfoot>
-              <tr>
-                <th colspan={2}>費用合計</th>
-                <th class="amount">{expenseTotal.toLocaleString()} 円</th>
-              </tr>
-            </tfoot>
-          </table>
-        </section>
+        <AccountTable title="【 収益の部 】" accounts={revenues} />
+        <AccountTable title="【 費用の部 】" accounts={expenses} />
       </div>
     </div>
   )
@@ -290,72 +211,12 @@ function BSView({
 
       <div class="report-grid">
         {/* 左側: 資産の部 */}
-        <section class="card">
-          <h2>【 資産の部 】</h2>
-          <table class="report-table">
-            <thead>
-              <tr>
-                <th style="width: 5rem;">コード</th>
-                <th>勘定科目</th>
-                <th style="width: 9rem; text-align: right;">残高</th>
-              </tr>
-            </thead>
-            <tbody>
-              {assets.length === 0 ? (
-                <tr><td colspan={3} style="text-align: center; color: #888;">資産データはありません</td></tr>
-              ) : (
-                assets.map((a) => (
-                  <tr key={a.id}>
-                    <td>{a.code}</td>
-                    <td>{a.name}</td>
-                    <td class="amount">{a.balance.toLocaleString()} 円</td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-            <tfoot>
-              <tr>
-                <th colspan={2}>資産合計</th>
-                <th class="amount">{assetTotal.toLocaleString()} 円</th>
-              </tr>
-            </tfoot>
-          </table>
-        </section>
+        <AccountTable title="【 資産の部 】" accounts={assets} />
 
         {/* 右側: 負債・純資産の部 */}
         <div style="display: flex; flex-direction: column; gap: 1.5rem;">
           {/* 負債の部 */}
-          <section class="card">
-            <h2>【 負債の部 】</h2>
-            <table class="report-table">
-              <thead>
-                <tr>
-                  <th style="width: 5rem;">コード</th>
-                  <th>勘定科目</th>
-                  <th style="width: 9rem; text-align: right;">残高</th>
-                </tr>
-              </thead>
-              <tbody>
-                {liabilities.length === 0 ? (
-                  <tr><td colspan={3} style="text-align: center; color: #888;">負債データはありません</td></tr>
-                ) : (
-                  liabilities.map((a) => (
-                    <tr key={a.id}>
-                      <td>{a.code}</td>
-                      <td>{a.name}</td>
-                      <td class="amount">{a.balance.toLocaleString()} 円</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-              <tfoot>
-                <tr>
-                  <th colspan={2}>負債合計</th>
-                  <th class="amount">{liabilityTotal.toLocaleString()} 円</th>
-                </tr>
-              </tfoot>
-            </table>
-          </section>
+          <AccountTable title="【 負債の部 】" accounts={liabilities} />
 
           {/* 純資産の部 */}
           <section class="card">
