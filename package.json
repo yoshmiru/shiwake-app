@@ -4,13 +4,15 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy --minify",
-    "cf-typegen": "wrangler types --env-interface CloudflareBindings"
+    "cf-typegen": "wrangler types --env-interface CloudflareBindings",
+    "test": "vitest"
   },
   "dependencies": {
     "hono": "^4.12.26"
   },
   "devDependencies": {
     "@types/node": "^26.0.0",
-    "wrangler": "^4.103.0"
+    "wrangler": "^4.103.0",
+    "vitest": "^1.0.0"
   }
 }
